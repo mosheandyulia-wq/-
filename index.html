@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f3a2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>מקליט שיעורים</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--board:#1f3a2d;--board2:#2a4a3a;--chalk:#f3f1e8;--red:#e5483a;
+--bg:light-dark(#ffffff,#111a15);--ink:light-dark(#16251d,#e8eee9);--soft:light-dark(#5b6b62,#9fb0a6);
+--line:light-dark(#dfe5e1,#26352d);--card:light-dark(#f2f5f3,#18241d)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Rubik,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 18px;font-weight:500}
+button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,textarea{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px,env(safe-area-inset-right,0px)) clamp(20px,4vw,48px) max(5vw,16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:760px;margin:0 auto}
+[hidden]{display:none!important}
+
+/* top: the board */
+#stage{background:var(--board);color:var(--chalk);padding-top:max(20px,env(safe-area-inset-top,0px));min-height:62vh;display:flex;flex-direction:column}
+#stage .wrap{flex:1;display:flex;flex-direction:column;gap:18px;width:100%}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}
+.ghost{background:transparent;color:var(--chalk);border:1px solid #ffffff40}
+#title{background:#ffffff12;border:1px solid #ffffff30;color:var(--chalk)}
+#title::placeholder{color:#f3f1e8a0}
+.deck{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-block:8px}
+#rec{width:min(46vw,190px);aspect-ratio:1;border-radius:50%;background:var(--red);color:#fff;font-size:20px;font-weight:700;
+ box-shadow:0 0 0 10px #e5483a33,0 0 0 22px #e5483a14,inset 0 -8px 0 #0002}
+#rec.on{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 16px #e5483a40,0 0 0 34px #e5483a10,inset 0 -8px 0 #0002}}
+@media (prefers-reduced-motion:reduce){#rec.on{animation:none}}
+#clock{font-size:clamp(40px,10vw,52px);line-height:1.05;font-weight:500;font-variant-numeric:tabular-nums;direction:ltr}
+#meter{display:flex;gap:4px;align-items:center;height:44px;direction:ltr}
+#meter i{display:block;width:6px;border-radius:3px;background:var(--chalk);opacity:.85;height:4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.chalk{background:var(--chalk);color:var(--board)}
+.red{background:var(--red);color:#fff}
+#hint{color:#f3f1e8c0;font-size:14px;text-align:center;max-width:42ch;margin:0}
+#saved{background:#ffffff14;border-radius:14px;padding:14px;display:grid;gap:10px}
+audio{width:100%}
+.steps{display:grid;gap:8px;margin:4px 0 0;padding:0;list-style:none}
+.steps li{display:flex;gap:10px;align-items:center;color:#f3f1e8a0}
+.steps li::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid currentColor;flex:none}
+.steps li.now{color:var(--chalk)}.steps li.now::before{background:var(--red);border-color:var(--red)}
+.steps li.ok{color:var(--chalk)}.steps li.ok::before{background:var(--chalk)}
+.err{background:#fff;color:#8f1d12;border-radius:10px;padding:12px;font-size:15px}
+.err:empty{display:none}
+
+/* results */
+h2{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h3{font-size:19px;margin:22px 0 8px}
+.meta{color:var(--soft);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:8px 0 6px;scrollbar-width:none}
+.tabs button{flex:none;background:var(--card);color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--board);color:var(--chalk)}
+.pane ul{padding-inline-start:20px;margin:6px 0}
+.pane li{margin:4px 0}
+.sec{border-inline-start:4px solid var(--board2);padding:4px 14px;margin:12px 0}
+.sec b{display:block}
+.t{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
+.q{background:var(--card);border-radius:12px;padding:12px 14px;margin:10px 0}
+.q .who{font-weight:700;color:var(--red)}
+.line{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.line .who{font-weight:700;font-size:14px;white-space:nowrap}
+.line.stu .who{color:var(--red)}
+.term b{color:var(--board2)}
+:root[data-theme=dark] .term b,:root:not([data-theme=light]) .term b{color:inherit}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.actions .main{background:var(--red);color:#fff}
+.actions .alt{background:var(--card);color:var(--ink)}
+
+/* bottom */
+#more{border-top:1px solid var(--line)}
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+label{display:block;font-size:14px;color:var(--soft);margin:12px 0 4px}
+.small{font-size:14px;color:var(--soft)}
+#hist{list-style:none;padding:0;margin:0}
+#hist li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+#hist button{background:var(--card);color:var(--ink);min-height:40px;padding:6px 12px}
+a{color:inherit}
+</style>
+</head>
+<body>
+
+<section id="stage" class="band">
+ <div class="wrap">
+  <header>
+   <h1>מקליט שיעורים</h1>
+   <button class="ghost" id="upload" type="button">העלאת הקלטה</button>
+   <input type="file" id="file" accept="audio/*,video/mp4" hidden>
+  </header>
+  <input id="title" placeholder="שם השיעור (למשל: מבוא למדעי הלמידה, שיעור 5)" autocomplete="off">
+
+  <div class="deck" id="deck">
+   <button id="rec" type="button" aria-label="התחל הקלטה">הקלט</button>
+   <div id="clock">00:00:00</div>
+   <div id="meter" aria-hidden="true"></div>
+   <div class="row" id="live" hidden>
+    <button class="chalk" id="pause" type="button">השהה</button>
+    <button class="red" id="stop" type="button">עצור וסיים</button>
+   </div>
+   <p id="hint">לחץ להקלטה. השאר את הטלפון פתוח על האפליקציה בזמן השיעור, המסך יישאר דלוק.</p>
+  </div>
+
+  <div id="saved" hidden>
+   <b id="savedTxt">ההקלטה מוכנה</b>
+   <audio id="player" controls></audio>
+   <div class="row" style="justify-content:flex-start">
+    <button class="red" id="go" type="button">צור סיכום ומערך שיעור</button>
+    <button class="ghost" id="keep" type="button">שמור הקלטה</button>
+    <button class="ghost" id="drop" type="button">מחק</button>
+   </div>
+   <ul class="steps" id="steps" hidden>
+    <li>מעלה את ההקלטה</li>
+    <li>מכין את הקובץ</li>
+    <li>מזהה מרצה ושאלות, כותב סיכום</li>
+   </ul>
+   <div class="err" id="err" role="alert"></div>
+  </div>
+ </div>
+</section>
+
+<section id="out" class="band" hidden>
+ <div class="wrap">
+  <h2 id="rTitle"></h2>
+  <p class="meta" id="rMeta"></p>
+  <div class="actions">
+   <button class="main" id="word" type="button">הורד קובץ וורד</button>
+   <button class="alt" id="share" type="button" hidden>שתף</button>
+  </div>
+  <div class="tabs" role="tablist" id="tabs">
+   <button role="tab" data-p="sum" aria-selected="true">סיכום</button>
+   <button role="tab" data-p="plan" aria-selected="false">מערך שיעור</button>
+   <button role="tab" data-p="qs" aria-selected="false">שאלות סטודנטים</button>
+   <button role="tab" data-p="tr" aria-selected="false">מי אמר מה</button>
+  </div>
+  <div class="pane" id="sum"></div>
+  <div class="pane" id="plan" hidden></div>
+  <div class="pane" id="qs" hidden></div>
+  <div class="pane" id="tr" hidden></div>
+ </div>
+</section>
+
+<section id="more" class="band">
+ <div class="wrap">
+  <details id="setBox">
+   <summary>הגדרות</summary>
+   <label for="key">מפתח Gemini API (נשמר רק בטלפון הזה)</label>
+   <input id="key" type="password" autocomplete="off" placeholder="AIza...">
+   <label for="model">מודל</label>
+   <input id="model" autocomplete="off" value="gemini-flash-latest" dir="ltr">
+   <label for="terms">מונחים של הקורס, שמות ומושגים (עוזר לזיהוי נכון)</label>
+   <textarea id="terms" rows="3" placeholder="למשל: פיאז'ה, ויגוצקי, קונסטרוקטיביזם"></textarea>
+   <p class="small">מפתח חינמי: aistudio.google.com ← Get API key</p>
+  </details>
+  <details open>
+   <summary>שיעורים קודמים</summary>
+   <ul id="hist"></ul>
+   <p class="small" id="histEmpty">עוד אין שיעורים שמורים.</p>
+  </details>
+ </div>
+</section>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const API = 'https://generativelanguage.googleapis.com';
+
+/* ---------- settings ---------- */
+for (const id of ['key', 'model', 'terms']) {
+  const v = store.get('lr-' + id, null);
+  if (v != null) $(id).value = v;
+  $(id).addEventListener('input', () => store.set('lr-' + id, $(id).value.trim()));
+}
+if (!$('key').value) $('setBox').open = true;
+
+/* ---------- small IndexedDB for crash-safe chunks ---------- */
+const idb = (() => {
+  let dbp;
+  const open = () => dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('lecture-rec', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('chunks', { autoIncrement: true });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+    const t = db.transaction('chunks', mode), s = t.objectStore('chunks'); const out = fn(s);
+    t.oncomplete = () => res(out.result ?? out); t.onerror = () => rej(t.error); }); };
+  return {
+    add: v => tx('readwrite', s => s.add(v)).catch(() => {}),
+    all: () => tx('readonly', s => s.getAll()).catch(() => []),
+    clear: () => tx('readwrite', s => s.clear()).catch(() => {})
+  };
+})();
+
+/* ---------- meter ---------- */
+const BARS = 24;
+$('meter').innerHTML = Array.from({ length: BARS }, () => '<i></i>').join('');
+const bars = [...$('meter').children];
+let analyser, raf, actx;
+function meter() {
+  const d = new Uint8Array(analyser.fftSize); analyser.getByteTimeDomainData(d);
+  let peak = 0; for (const x of d) peak = Math.max(peak, Math.abs(x - 128));
+  const lvl = Math.min(1, peak / 70);
+  bars.forEach((b, i) => { const f = 1 - Math.abs(i - BARS / 2) / (BARS / 2); b.style.height = (4 + 40 * lvl * (0.35 + 0.65 * f) * (0.7 + Math.random() * 0.3)) + 'px'; });
+  raf = requestAnimationFrame(meter);
+}
+
+/* ---------- recording ---------- */
+let rec, stream, chunks = [], mime = '', t0 = 0, acc = 0, tick, wake, audio = null, audioName = '';
+const pickMime = () => ['audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm']
+  .find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
+const fmt = ms => { const s = Math.floor(ms / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
+const elapsed = () => acc + (rec?.state === 'recording' ? Date.now() - t0 : 0);
+async function lockScreen() { try { wake = await navigator.wakeLock?.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && rec?.state === 'recording') lockScreen(); });
+
+$('rec').addEventListener('click', async () => {
+  if (rec && rec.state !== 'inactive') return;
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    $('hint').textContent = 'הדפדפן הזה לא מאפשר הקלטה. אפשר להקליט באפליקציית ההקלטה של הטלפון וללחוץ "העלאת הקלטה".'; return;
+  }
+  let framed = false; try { framed = window.top !== window; } catch { framed = true; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
+      .catch(() => navigator.mediaDevices.getUserMedia({ audio: true }));
+  } catch (e) {
+    $('hint').textContent =
+      !window.isSecureContext ? 'הדף נפתח מכתובת לא מאובטחת, ולכן הטלפון חוסם את המיקרופון. פתח אותו מהקישור של Netlify (שמתחיל ב-https).' :
+      framed ? 'הדף נפתח בתוך תצוגה מקדימה, שחוסמת מיקרופון. פתח את הקישור ישירות בדפדפן (Chrome או Safari).' :
+      e?.name === 'NotFoundError' ? 'לא נמצא מיקרופון במכשיר.' :
+      e?.name === 'NotReadableError' ? 'אפליקציה אחרת משתמשת כרגע במיקרופון (שיחה, הקלטה). סגור אותה ונסה שוב.' :
+      'הדפדפן חוסם את המיקרופון לאתר הזה. לחץ על סמל המנעול ליד הכתובת, אפשר מיקרופון ורענן את הדף. (' + (e?.name || 'שגיאה') + ')';
+    return;
+  }
+  await idb.clear();
+  mime = pickMime(); chunks = [];
+  rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined);
+  mime = rec.mimeType || mime || 'audio/webm';
+  rec.ondataavailable = e => { if (e.data.size) { chunks.push(e.data); idb.add({ mime, blob: e.data, title: $('title').value }); } };
+  rec.onstop = finish;
+  rec.start(10000);
+  t0 = Date.now(); acc = 0;
+  actx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = actx.createAnalyser(); analyser.fftSize = 512;
+  actx.createMediaStreamSource(stream).connect(analyser); meter();
+  tick = setInterval(() => $('clock').textContent = fmt(elapsed()), 500);
+  lockScreen();
+  $('rec').classList.add('on'); $('rec').textContent = 'מקליט'; $('rec').setAttribute('aria-label', 'מקליט');
+  $('live').hidden = false; $('saved').hidden = true; $('out').hidden = true;
+  $('hint').textContent = 'מקליט. אל תנעל את המסך ואל תעבור לאפליקציה אחרת.';
+});
+
+$('pause').addEventListener('click', () => {
+  if (rec.state === 'recording') { acc += Date.now() - t0; rec.pause(); $('pause').textContent = 'המשך'; $('rec').classList.remove('on'); $('hint').textContent = 'מושהה.'; }
+  else if (rec.state === 'paused') { t0 = Date.now(); rec.resume(); $('pause').textContent = 'השהה'; $('rec').classList.add('on'); $('hint').textContent = 'מקליט. אל תנעל את המסך ואל תעבור לאפליקציה אחרת.'; }
+});
+$('stop').addEventListener('click', () => { if (rec.state === 'recording') acc += Date.now() - t0; rec.stop(); });
+
+function finish() {
+  clearInterval(tick); cancelAnimationFrame(raf); bars.forEach(b => b.style.height = '4px');
+  stream?.getTracks().forEach(t => t.stop()); actx?.close?.(); wake?.release?.().catch(() => {});
+  $('rec').classList.remove('on'); $('rec').textContent = 'הקלט'; $('live').hidden = true; $('pause').textContent = 'השהה';
+  setAudio(new Blob(chunks, { type: mime.split(';')[0] }), 'הקלטה של ' + fmt(acc));
+}
+
+function setAudio(blob, label) {
+  audio = blob; audioName = label;
+  $('player').src = URL.createObjectURL(blob);
+  $('savedTxt').textContent = label;
+  $('saved').hidden = false; $('steps').hidden = true; $('err').textContent = ''; $('go').disabled = false;
+  $('hint').textContent = 'ההקלטה נשמרה בטלפון עד שתעבד או תמחק אותה.';
+}
+
+/* recover a recording cut off by a crash or closed tab */
+idb.all().then(rows => {
+  if (!rows?.length || audio) return;
+  const m = rows[0].mime || 'audio/webm';
+  if (!$('title').value && rows[0].title) $('title').value = rows[0].title;
+  setAudio(new Blob(rows.map(r => r.blob), { type: m.split(';')[0] }), 'נמצאה הקלטה שלא עובדה (' + rows.length * 10 + ' שניות בערך)');
+});
+
+$('drop').addEventListener('click', async () => {
+  if ($('drop').dataset.sure !== '1') { $('drop').dataset.sure = '1'; $('drop').textContent = 'בטוח? לחץ שוב'; setTimeout(() => { $('drop').dataset.sure = ''; $('drop').textContent = 'מחק'; }, 4000); return; }
+  await idb.clear(); audio = null; $('saved').hidden = true; $('clock').textContent = '00:00:00';
+  $('drop').dataset.sure = ''; $('drop').textContent = 'מחק'; $('hint').textContent = 'לחץ להקלטה.';
+});
+$('keep').addEventListener('click', () => saveFile(audio, safeName($('title').value || 'הקלטת שיעור') + extOf(audio.type)));
+
+$('upload').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', async () => {
+  const f = $('file').files[0]; if (!f) return;
+  await idb.clear();
+  let type = f.type;
+  if (!type || type === 'audio/x-m4a' || /\.m4a$/i.test(f.name)) type = 'audio/mp4';
+  if (/\.mp3$/i.test(f.name)) type = 'audio/mpeg';
+  if (/\.(ogg|opus)$/i.test(f.name)) type = 'audio/ogg';
+  if (/\.wav$/i.test(f.name)) type = 'audio/wav';
+  if (!$('title').value) $('title').value = f.name.replace(/\.[^.]+$/, '');
+  setAudio(new Blob([f], { type }), f.name);
+  $('file').value = '';
+});
+
+/* ---------- Gemini ---------- */
+const S = (type, extra = {}) => ({ type, ...extra });
+const schema = S('OBJECT', { properties: {
+  title: S('STRING'),
+  summary: S('ARRAY', { items: S('STRING') }),
+  key_points: S('ARRAY', { items: S('STRING') }),
+  plan: S('OBJECT', { properties: {
+    goals: S('ARRAY', { items: S('STRING') }),
+    sections: S('ARRAY', { items: S('OBJECT', { properties: { time: S('STRING'), title: S('STRING'), content: S('STRING') }, required: ['title', 'content'] }) }),
+    concepts: S('ARRAY', { items: S('OBJECT', { properties: { term: S('STRING'), meaning: S('STRING') }, required: ['term', 'meaning'] }) }),
+    tasks: S('ARRAY', { items: S('STRING') })
+  }, required: ['goals', 'sections', 'concepts'] }),
+  questions: S('ARRAY', { items: S('OBJECT', { properties: { time: S('STRING'), question: S('STRING'), answer: S('STRING') }, required: ['question', 'answer'] }) }),
+  transcript: S('ARRAY', { items: S('OBJECT', { properties: { time: S('STRING'), speaker: S('STRING', { enum: ['מרצה', 'סטודנט'] }), text: S('STRING') }, required: ['speaker', 'text'] }) })
+}, required: ['title', 'summary', 'key_points', 'plan', 'questions', 'transcript'] });
+
+const prompt = (title, terms) => `זו הקלטה של שיעור במכללה או באוניברסיטה, בעברית.${title ? ` שם השיעור: "${title}".` : ''}${terms ? `\nמונחים ושמות שעשויים להופיע בשיעור (כתוב אותם בדיוק כך): ${terms}` : ''}
+
+זהה את הדוברים: המרצה הוא הדובר שמדבר הכי הרבה, מסביר את החומר ומנהל את השיעור. כל דובר אחר הוא סטודנט.
+החזר JSON בעברית בלבד:
+- title: כותרת קצרה לשיעור (אם ניתן שם שיעור, השתמש בו).
+- summary: סיכום השיעור ב-3 עד 6 פסקאות ברורות, כמו סיכום של סטודנט מצטיין.
+- key_points: 5 עד 12 נקודות מפתח שחשוב לזכור.
+- plan: מערך השיעור כפי שהתנהל בפועל. goals = מטרות השיעור. sections = חלקי השיעור לפי הסדר, עם time (מתי התחיל החלק, בפורמט mm:ss או hh:mm:ss), title ו-content (מה נלמד בחלק הזה). concepts = מושגים מרכזיים והסבר קצר לכל אחד. tasks = מטלות, קריאה או הוראות שהמרצה נתן (אם היו).
+- questions: כל שאלה שסטודנט שאל, כמעט מילה במילה, עם time ו-answer = תמצית התשובה של המרצה.
+- transcript: מהלך השיעור לפי דוברים, בקטעים קצרים לפי הסדר. כל קטע: time, speaker ("מרצה" או "סטודנט"), text. דברי המרצה בתמצית נאמנה (לא מילה במילה); דברי סטודנטים כמעט מילה במילה.
+אל תמציא תוכן שלא נאמר. אם משהו לא נשמע ברור, כתוב [לא ברור].`;
+
+async function gfetch(url, opts, key) {
+  const r = await fetch(url, { ...opts, headers: { 'x-goog-api-key': key, ...(opts.headers || {}) } });
+  if (!r.ok) {
+    let msg = ''; try { msg = (await r.json()).error?.message || ''; } catch {}
+    const e = new Error(msg || ('שגיאה ' + r.status)); e.status = r.status; throw e;
+  }
+  return r;
+}
+
+async function uploadAudio(blob, key) {
+  const start = await gfetch(API + '/upload/v1beta/files', { method: 'POST', headers: {
+    'X-Goog-Upload-Protocol': 'resumable', 'X-Goog-Upload-Command': 'start',
+    'X-Goog-Upload-Header-Content-Length': String(blob.size), 'X-Goog-Upload-Header-Content-Type': blob.type,
+    'Content-Type': 'application/json' }, body: JSON.stringify({ file: { display_name: 'lecture' } }) }, key);
+  const url = start.headers.get('x-goog-upload-url');
+  if (!url) throw new Error('לא התקבלה כתובת העלאה');
+  const up = await fetch(url, { method: 'POST', headers: { 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize' }, body: blob });
+  if (!up.ok) throw new Error('ההעלאה נכשלה (' + up.status + ')');
+  return (await up.json()).file;
+}
+
+async function waitActive(file, key) {
+  for (let i = 0; i < 90 && file.state === 'PROCESSING'; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    file = await (await gfetch(API + '/v1beta/' + file.name, { method: 'GET' }, key)).json();
+  }
+  if (file.state === 'FAILED') throw new Error('גוגל לא הצליח לקרוא את קובץ השמע');
+  return file;
+}
+
+function step(n) { [...$('steps').children].forEach((li, i) => li.className = i < n ? 'ok' : i === n ? 'now' : ''); }
+
+$('go').addEventListener('click', async () => {
+  const key = $('key').value.trim();
+  if (!key) { $('setBox').open = true; $('key').focus(); $('err').textContent = 'צריך להכניס מפתח Gemini בהגדרות (למטה).'; return; }
+  $('err').textContent = ''; $('go').disabled = true; $('steps').hidden = false;
+  try {
+    step(0); let file = await uploadAudio(audio, key);
+    step(1); file = await waitActive(file, key);
+    step(2);
+    const model = ($('model').value.trim() || 'gemini-flash-latest').replace(/^models\//, '');
+    const body = { contents: [{ role: 'user', parts: [
+      { fileData: { mimeType: file.mimeType || audio.type, fileUri: file.uri } },
+      { text: prompt($('title').value.trim(), $('terms').value.trim()) } ] }],
+      generationConfig: { temperature: 0.3, responseMimeType: 'application/json', responseSchema: schema } };
+    const r = await gfetch(`${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, key);
+    const data = await r.json();
+    const c = data.candidates?.[0];
+    const txt = (c?.content?.parts || []).map(p => p.text || '').join('');
+    if (!txt) throw new Error(c?.finishReason === 'SAFETY' ? 'התשובה נחסמה על ידי גוגל' : 'לא התקבלה תשובה מהמודל');
+    let res; try { res = JSON.parse(txt); } catch { throw new Error(c?.finishReason === 'MAX_TOKENS' ? 'השיעור ארוך מדי לתשובה אחת. נסה לחלק את ההקלטה' : 'התשובה לא הגיעה בפורמט תקין, נסה שוב'); }
+    step(3);
+    const item = { id: Date.now(), date: new Date().toLocaleDateString('he-IL'), len: fmt(acc) !== '00:00:00' ? fmt(acc) : '', name: $('title').value.trim(), res };
+    const h = store.get('lr-history', []); h.unshift(item); store.set('lr-history', h.slice(0, 40));
+    await idb.clear(); audio = null; $('saved').hidden = true; $('clock').textContent = '00:00:00';
+    $('hint').textContent = 'מוכן. אפשר להקליט שיעור חדש.';
+    show(item); drawHist();
+    gfetch(API + '/v1beta/' + file.name, { method: 'DELETE' }, key).catch(() => {});
+  } catch (e) {
+    const s = e.status;
+    $('err').textContent = (s === 400 && /key/i.test(e.message)) || s === 403 ? 'המפתח לא תקין. בדוק אותו בהגדרות.' :
+      s === 429 ? 'עברת את המכסה החינמית להיום. ההקלטה שמורה, נסה שוב מחר או בעוד כמה דקות.' :
+      s === 404 ? 'שם המודל לא נמצא. בדוק את שם המודל בהגדרות.' :
+      (e.message === 'Failed to fetch' ? 'אין חיבור לאינטרנט. ההקלטה שמורה, נסה שוב.' : 'משהו השתבש: ' + e.message + '. ההקלטה שמורה, אפשר לנסות שוב.');
+    $('go').disabled = false; $('steps').hidden = true;
+  }
+});
+
+/* ---------- results ---------- */
+let current = null;
+const ul = a => a?.length ? '<ul>' + a.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '';
+function show(item) {
+  current = item; const r = item.res;
+  $('rTitle').textContent = r.title || item.name || 'סיכום שיעור';
+  $('rMeta').textContent = [item.date, item.len && 'משך ' + item.len, (r.questions?.length || 0) + ' שאלות סטודנטים'].filter(Boolean).join(' · ');
+  $('sum').innerHTML = (r.summary || []).map(p => `<p>${esc(p)}</p>`).join('') + (r.key_points?.length ? '<h3>נקודות מפתח</h3>' + ul(r.key_points) : '');
+  const p = r.plan || {};
+  $('plan').innerHTML =
+    (p.goals?.length ? '<h3>מטרות השיעור</h3>' + ul(p.goals) : '') +
+    (p.sections?.length ? '<h3>מהלך השיעור</h3>' + p.sections.map(s => `<div class="sec"><span class="t">${esc(s.time)}</span><b>${esc(s.title)}</b>${esc(s.content)}</div>`).join('') : '') +
+    (p.concepts?.length ? '<h3>מושגים מרכזיים</h3>' + p.concepts.map(c => `<p class="term"><b>${esc(c.term)}:</b> ${esc(c.meaning)}</p>`).join('') : '') +
+    (p.tasks?.length ? '<h3>מטלות והוראות</h3>' + ul(p.tasks) : '');
+  $('qs').innerHTML = r.questions?.length ? r.questions.map(q => `<div class="q"><span class="t">${esc(q.time)}</span><div><span class="who">שאלה: </span>${esc(q.question)}</div><div><b>תשובת המרצה: </b>${esc(q.answer)}</div></div>`).join('') : '<p>לא נשאלו שאלות בשיעור הזה.</p>';
+  $('tr').innerHTML = (r.transcript || []).map(l => `<div class="line ${l.speaker === 'סטודנט' ? 'stu' : ''}"><span class="who">${esc(l.speaker)}<br><span class="t">${esc(l.time)}</span></span><span>${esc(l.text)}</span></div>`).join('');
+  $('out').hidden = false; tab('sum');
+  $('share').hidden = !navigator.canShare;
+  $('out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+function tab(id) {
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', b.dataset.p === id);
+  for (const p of ['sum', 'plan', 'qs', 'tr']) $(p).hidden = p !== id;
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) tab(b.dataset.p); });
+
+function drawHist() {
+  const h = store.get('lr-history', []);
+  $('histEmpty').hidden = h.length > 0;
+  $('hist').innerHTML = h.map(i => `<li><span><b>${esc(i.res?.title || i.name || 'שיעור')}</b><br><span class="small">${esc(i.date)}</span></span><button type="button" data-id="${i.id}">פתח</button></li>`).join('');
+}
+$('hist').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = store.get('lr-history', []).find(x => String(x.id) === b.dataset.id); if (i) show(i); });
+drawHist();
+
+/* ---------- Word (.docx) built in the browser ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (const b of u) c = CRC[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, 33, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, name.length, 2], [28, 0, 2]]
+      .forEach(([o, v, s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, 33, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, name.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]]
+      .forEach(([o, v, s]) => s === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(h, name, data); cd.push(c, name); off += 30 + name.length + data.length;
+  }
+  const cdSize = cd.reduce((n, x) => n + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cdSize, 4], [16, off, 4], [20, 0, 2]]
+    .forEach(([o, v, s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...cd, e], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+const x = s => esc(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+const run = (t, b) => `<w:r><w:rPr>${b ? '<w:b/><w:bCs/>' : ''}<w:rtl/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+const para = (runs, style) => `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ''}<w:bidi/></w:pPr>${runs}</w:p>`;
+const P = (t, style) => para(run(t), style);
+const bullet = t => para(run('•  ') + run(t), 'List');
+function buildDocx(item) {
+  const r = item.res, p = r.plan || {}, b = [];
+  b.push(P(r.title || item.name || 'סיכום שיעור', 'Title'));
+  b.push(P([item.date, item.len && 'משך ההקלטה ' + item.len].filter(Boolean).join(' · '), 'Meta'));
+  b.push(P('סיכום השיעור', 'Heading1')); (r.summary || []).forEach(t => b.push(P(t)));
+  if (r.key_points?.length) { b.push(P('נקודות מפתח', 'Heading2')); r.key_points.forEach(t => b.push(bullet(t))); }
+  b.push(P('מערך השיעור', 'Heading1'));
+  if (p.goals?.length) { b.push(P('מטרות', 'Heading2')); p.goals.forEach(t => b.push(bullet(t))); }
+  if (p.sections?.length) { b.push(P('מהלך השיעור', 'Heading2')); p.sections.forEach(s => { b.push(para(run((s.time ? s.time + '  ' : '') + s.title, true))); b.push(P(s.content)); }); }
+  if (p.concepts?.length) { b.push(P('מושגים מרכזיים', 'Heading2')); p.concepts.forEach(c => b.push(para(run(c.term + ': ', true) + run(c.meaning)))); }
+  if (p.tasks?.length) { b.push(P('מטלות והוראות', 'Heading2')); p.tasks.forEach(t => b.push(bullet(t))); }
+  b.push(P('שאלות סטודנטים', 'Heading1'));
+  if (r.questions?.length) r.questions.forEach(q => { b.push(para(run('שאלה' + (q.time ? ' (' + q.time + ')' : '') + ': ', true) + run(q.question))); b.push(para(run('תשובת המרצה: ', true) + run(q.answer))); });
+  else b.push(P('לא נשאלו שאלות בשיעור הזה.'));
+  if (r.transcript?.length) { b.push(P('מי אמר מה', 'Heading1')); r.transcript.forEach(l => b.push(para(run(`${l.speaker}${l.time ? ' ' + l.time : ''}: `, true) + run(l.text)))); }
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${b.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1300" w:bottom="1300" w:left="1300" w:header="700" w:footer="700" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
+  const st = (id, name, rpr, ppr = '') => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:bidi/>${ppr}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial" w:eastAsia="Arial"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US" w:bidi="he-IL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/><w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:bidi/></w:pPr></w:style>
+${st('Title', 'Title', '<w:b/><w:bCs/><w:color w:val="1F3A2D"/><w:sz w:val="44"/><w:szCs w:val="44"/>', '<w:spacing w:after="60"/>')}
+${st('Meta', 'Meta', '<w:color w:val="666666"/><w:sz w:val="20"/><w:szCs w:val="20"/>', '<w:spacing w:after="240"/>')}
+${st('Heading1', 'heading 1', '<w:b/><w:bCs/><w:color w:val="1F3A2D"/><w:sz w:val="32"/><w:szCs w:val="32"/>', '<w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/>')}
+${st('Heading2', 'heading 2', '<w:b/><w:bCs/><w:color w:val="C0392B"/><w:sz w:val="26"/><w:szCs w:val="26"/>', '<w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="1"/>')}
+${st('List', 'List Paragraph', '', '<w:spacing w:after="60"/><w:ind w:start="360"/>')}
+</w:styles>`;
+  return zip([
+    { name: '[Content_Types].xml', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>' },
+    { name: '_rels/.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+    { name: 'word/_rels/document.xml.rels', text: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+    { name: 'word/document.xml', text: doc },
+    { name: 'word/styles.xml', text: styles }
+  ]);
+}
+window.__buildDocx = buildDocx;
+
+const safeName = s => s.replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 60) || 'שיעור';
+const extOf = t => /mp4|m4a|aac/.test(t) ? '.m4a' : /ogg/.test(t) ? '.ogg' : /mpeg/.test(t) ? '.mp3' : /wav/.test(t) ? '.wav' : '.webm';
+function saveFile(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const docName = () => safeName((current.res.title || current.name || 'סיכום שיעור') + ' ' + current.date.replace(/\./g, '-')) + '.docx';
+$('word').addEventListener('click', () => current && saveFile(buildDocx(current), docName()));
+$('share').addEventListener('click', async () => {
+  if (!current) return;
+  const f = new File([buildDocx(current)], docName(), { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  try { if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: f.name }); else saveFile(f, f.name); } catch {}
+});
+}
+</script>
+</body>
+</html>
